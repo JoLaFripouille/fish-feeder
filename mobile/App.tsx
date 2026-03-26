@@ -20,7 +20,7 @@ import {
 import { BleManager, Device, State } from 'react-native-ble-plx';
 import Svg, { Path } from 'react-native-svg';
 
-type Language = 'fr' | 'en';
+type Language = 'fr' | 'en' | 'th';
 type ConnectionState = 'idle' | 'checking' | 'connected' | 'error';
 type DeviceConnectionSnapshot = 'unknown' | 'checking' | 'connected' | 'error';
 type WifiFillState = 'idle' | 'loading' | 'success' | 'error';
@@ -115,6 +115,7 @@ type NetworkDeviceInfo = {
   hostname?: string;
   apiKey?: string;
   apiKeyRequired?: boolean;
+  recoveryMode?: boolean;
   wifiConfigured?: boolean;
   wifiSsid?: string;
   timeZoneLabel?: string;
@@ -128,6 +129,7 @@ type DiscoveredNetworkDevice = {
   detectedIp: string;
   apiKey: string;
   hostname?: string;
+  recoveryMode: boolean;
   wifiSsid?: string;
   timeZoneLabel?: string;
   timeZoneTz?: string;
@@ -181,9 +183,9 @@ const defaultSchedules: ScheduleItem[] = [
 const text = {
   fr: {
     eyebrow: 'ESP32 Fish Feeder',
-    title: 'Gère plusieurs nourrisseurs',
+    title: 'Gère le nourrissage de tes poissons',
     subtitle:
-      'Ajoute tes appareils, teste la connexion et pilote chaque nourrisseur depuis un seul écran.',
+      'Ajoute tes distributeurs de nourriture et pilote-les depuis un seul écran.',
     language: 'Langue',
     devices: 'Mes appareils',
     addDevice: 'Ajouter un appareil',
@@ -207,6 +209,10 @@ const text = {
     networkLegacyKey:
       "Appareil trouvé, mais la clé API n'a pas été récupérée. Mets le firmware à jour pour une restauration complète.",
     networkDetectedInfo: 'Appareil trouvé sur le réseau',
+    recoveryModeActive: 'Mode récupération actif',
+    recoveryModeInactive: 'Mode récupération inactif',
+    recoveryModeRequired:
+      "Relie GPIO4 au GND sur l'ESP32 pour activer le mode récupération avant d'envoyer la nouvelle clé API.",
     recoveryGuideTitle: 'Récupération guidée',
     recoveryGuideText:
       "Utilise cette procédure si le nourrisseur existe déjà sur le réseau mais que l'application a perdu sa fiche locale.",
@@ -251,12 +257,13 @@ const text = {
     scanQr: 'Scanner un QR code',
     stopQr: 'Fermer le scan QR',
     qrDescription:
-      "Scanne un QR code pour remplir automatiquement le nom, l'adresse, la clé API ou le Wi-Fi.",
+      "Scanne un QR code pour remplir automatiquement le nom, l'adresse, la clé API ou un QR Wi-Fi standard.",
     qrReady: 'Cadre le QR code dans la zone de scan.',
     qrPermissionDenied:
       'La caméra est nécessaire pour scanner un QR code. Autorise la caméra puis réessaie.',
     qrInvalid:
-      "QR code non reconnu. Utilise un QR contenant du JSON ou une URL avec les infos de l'appareil.",
+      "QR code non reconnu. Utilise un QR contenant du JSON, une URL, ou un QR Wi-Fi standard.",
+    qrRawPrefix: 'Contenu brut',
     qrLoaded: 'QR code lu et champs remplis.',
     showPassword: 'Voir',
     hidePassword: 'Masquer',
@@ -340,9 +347,8 @@ const text = {
   },
   en: {
     eyebrow: 'ESP32 Fish Feeder',
-    title: 'Manage multiple feeders',
-    subtitle:
-      'Add your devices, test connectivity, and control each feeder from one screen.',
+    title: 'Manage feeding for your fish',
+    subtitle: 'Add your food dispensers and control them from one screen.',
     language: 'Language',
     devices: 'My devices',
     addDevice: 'Add device',
@@ -365,6 +371,10 @@ const text = {
     networkLegacyKey:
       'Device found, but the API key could not be recovered. Update the firmware for full restore support.',
     networkDetectedInfo: 'Device found on the network',
+    recoveryModeActive: 'Recovery mode active',
+    recoveryModeInactive: 'Recovery mode inactive',
+    recoveryModeRequired:
+      'Tie GPIO4 to GND on the ESP32 to enable recovery mode before sending the new API key.',
     recoveryGuideTitle: 'Guided recovery',
     recoveryGuideText:
       'Use this flow if the feeder is already on the network but the app lost its local profile.',
@@ -409,12 +419,13 @@ const text = {
     scanQr: 'Scan QR code',
     stopQr: 'Close QR scan',
     qrDescription:
-      'Scan a QR code to automatically fill the name, address, API key, or Wi-Fi fields.',
+      'Scan a QR code to automatically fill the name, address, API key, or a standard Wi-Fi QR.',
     qrReady: 'Place the QR code inside the scanning area.',
     qrPermissionDenied:
       'Camera access is required to scan a QR code. Allow camera access and try again.',
     qrInvalid:
-      'Unrecognized QR code. Use a QR containing JSON or a URL with device details.',
+      'Unrecognized QR code. Use JSON, a URL, or a standard Wi-Fi QR code.',
+    qrRawPrefix: 'Raw content',
     qrLoaded: 'QR code read and fields updated.',
     showPassword: 'Show',
     hidePassword: 'Hide',
@@ -494,6 +505,160 @@ const text = {
     bleNextTitle: 'Next step',
     bleNextText:
       'Real automatic BLE onboarding comes next. This V2 already sets up multi-device management.',
+  },
+  th: {
+    eyebrow: 'ESP32 Fish Feeder',
+    title: 'จัดการการให้อาหารปลา',
+    subtitle: 'เพิ่มเครื่องให้อาหารของคุณและควบคุมทั้งหมดได้จากหน้าจอเดียว',
+    language: 'ภาษา',
+    devices: 'อุปกรณ์ของฉัน',
+    addDevice: 'เพิ่มอุปกรณ์',
+    emptyTitle: 'ยังไม่มีอุปกรณ์ที่บันทึกไว้',
+    emptyText:
+      'เริ่มจากเพิ่มเครื่องให้อาหารตัวแรกของคุณ จากนั้นคุณจะสามารถทดสอบการเชื่อมต่อและสั่งให้อาหารได้จากแอป',
+    draftTitle: 'เพิ่มอุปกรณ์',
+    addDeviceTabNew: 'อุปกรณ์ใหม่',
+    addDeviceTabRecovery: 'กู้คืน',
+    networkDiscovery: 'ค้นหาในเครือข่าย',
+    networkDescription:
+      'ค้นหาเครื่องให้อาหารที่เชื่อมต่อกับ Wi‑Fi บ้านอยู่แล้ว เพื่อเพิ่มกลับเข้ามาในแอป',
+    scanNetwork: 'ค้นหาในเครือข่าย',
+    scanningNetwork: 'กำลังค้นหาในเครือข่าย...',
+    networkIdle: 'สแกนเครือข่าย Wi‑Fi ปัจจุบันของโทรศัพท์',
+    networkNoDevices: 'ไม่พบเครื่องให้อาหารในเครือข่ายท้องถิ่น',
+    networkFoundCount: (count: number) => `พบเครื่องให้อาหาร ${count} เครื่องในเครือข่าย`,
+    networkNeedsWifi: 'กรุณาเชื่อมต่อโทรศัพท์กับ Wi‑Fi บ้านก่อนเริ่มการค้นหา',
+    networkLegacyKey:
+      'พบอุปกรณ์แล้ว แต่ไม่สามารถอ่านคีย์ API ได้ กรุณาอัปเดตเฟิร์มแวร์เพื่อกู้คืนข้อมูลแบบสมบูรณ์',
+    networkDetectedInfo: 'พบบนอุปกรณ์ในเครือข่าย',
+    recoveryModeActive: 'โหมดกู้คืนเปิดอยู่',
+    recoveryModeInactive: 'โหมดกู้คืนยังไม่เปิด',
+    recoveryModeRequired:
+      'ให้ต่อ GPIO4 ลง GND บน ESP32 เพื่อเปิดโหมดกู้คืนก่อนส่งคีย์ API ใหม่',
+    recoveryGuideTitle: 'การกู้คืนแบบมีขั้นตอน',
+    recoveryGuideText:
+      'ใช้ขั้นตอนนี้เมื่อเครื่องให้อาหารยังอยู่ในเครือข่าย แต่แอปทำข้อมูลอุปกรณ์หาย',
+    recoveryStep1:
+      'ต่อ GPIO4 เข้ากับ GND ชั่วคราว เพื่อเปิดโหมดกู้คืนเป็นเวลา 6 นาที',
+    recoveryStep2:
+      'ให้โทรศัพท์เชื่อมต่อกับ Wi‑Fi บ้าน จากนั้นเริ่มค้นหาในเครือข่าย',
+    recoveryStep3:
+      'เลือกอุปกรณ์ที่พบเพื่อดึงชื่อ โฮสต์ และการตั้งค่ากลับมา',
+    recoveryStep4:
+      'สร้างคีย์ API ใหม่ แล้วส่งไปยัง ESP32 เพื่อสร้างโปรไฟล์ใหม่ในแอป',
+    recoveryAction: 'กู้คืนและส่งคีย์ใหม่',
+    recoveringDevice: 'กำลังกู้คืนอุปกรณ์...',
+    recoveryReadyTitle: 'กู้คืนอุปกรณ์แล้ว',
+    recoveryReadyMessage: 'นำเครื่องให้อาหารกลับเข้าแอปแล้ว และส่งคีย์ API ใหม่ไปยัง ESP32 แล้ว',
+    recoveryFailedMessage: 'ไม่สามารถกู้คืนอุปกรณ์หรือส่งคีย์ API ใหม่ได้',
+    missingRecoveryDeviceTitle: 'ต้องเลือกอุปกรณ์',
+    missingRecoveryDeviceMessage: 'กรุณาเลือกอุปกรณ์ที่พบบนเครือข่ายก่อนเริ่มการกู้คืน',
+    bleProvisioning: 'เพิ่มอุปกรณ์อัตโนมัติผ่าน BLE',
+    bleDescription:
+      'สแกนหา ESP32 ที่อยู่ใกล้ เลือกอุปกรณ์ แล้วส่งค่า Wi‑Fi บ้านไปให้โดยไม่ต้องพิมพ์ IP',
+    scanBle: 'สแกนหา ESP32',
+    stopScanBle: 'หยุดการสแกน',
+    scanningBle: 'กำลังสแกน BLE...',
+    bleIdle: 'พร้อมสแกนอุปกรณ์ FishFeeder',
+    bleNoDevices: 'ยังไม่พบ ESP32',
+    bleConnecting: 'กำลังเชื่อมต่อผ่าน BLE...',
+    bleConnected: 'ตรวจพบ ESP32 ผ่าน BLE',
+    blePair: 'ตั้งค่า Wi‑Fi และเพิ่มอุปกรณ์',
+    blePairing: 'กำลังกำหนดค่าอุปกรณ์...',
+    bleWifiSsid: 'Wi‑Fi บ้าน',
+    bleWifiPassword: 'รหัสผ่าน Wi‑Fi',
+    currentWifi: 'Wi‑Fi ของโทรศัพท์',
+    useCurrentWifi: 'ใช้ Wi‑Fi ปัจจุบัน',
+    loadingCurrentWifi: 'กำลังอ่าน Wi‑Fi ปัจจุบัน...',
+    currentWifiLoaded: (ssid: string) => `ตรวจพบ Wi‑Fi: ${ssid}`,
+    currentWifiUnavailable:
+      'ไม่สามารถอ่าน Wi‑Fi ปัจจุบันได้ เปิดการเข้าถึงตำแหน่งบน Android หากจำเป็น',
+    scanQr: 'สแกน QR code',
+    stopQr: 'ปิดการสแกน QR',
+    qrDescription: 'สแกน QR เพื่อกรอกชื่อ ที่อยู่ คีย์ API หรือข้อมูล Wi‑Fi โดยอัตโนมัติ',
+    qrReady: 'วาง QR code ไว้ในกรอบสแกน',
+    qrPermissionDenied:
+      'ต้องอนุญาตให้ใช้กล้องเพื่อสแกน QR code กรุณาอนุญาตแล้วลองใหม่',
+    qrInvalid: 'ไม่รู้จัก QR code นี้ ใช้ JSON, URL หรือ QR Wi‑Fi มาตรฐาน',
+    qrRawPrefix: 'ข้อมูลดิบ',
+    qrLoaded: 'อ่าน QR code และกรอกข้อมูลแล้ว',
+    showPassword: 'แสดง',
+    hidePassword: 'ซ่อน',
+    bleDetectedInfo: 'ข้อมูลที่อ่านได้ผ่าน BLE',
+    bleProvisioned: (name: string, host: string) =>
+      `${name} ถูกตั้งค่าแล้ว แอปจะใช้ ${host} เพื่อเชื่อมต่อ`,
+    bleFailed:
+      'การตั้งค่าผ่าน BLE ล้มเหลว ตรวจสอบว่า ESP32 เปิดบริการ BLE และยังมีไฟเลี้ยงอยู่',
+    selectedDevice: 'อุปกรณ์ที่เลือก',
+    deviceName: 'ชื่อ',
+    hostLabel: 'ที่อยู่หรือโฮสต์เนม',
+    apiKeyLabel: 'คีย์ API',
+    timezoneLabel: 'เขตเวลา',
+    usePhoneTimezone: 'ใช้เขตเวลาของโทรศัพท์',
+    generateApiKey: 'สร้างคีย์ใหม่',
+    options: 'ตัวเลือก',
+    saveOptions: 'ส่งตัวเลือก',
+    savingOptions: 'กำลังอัปเดตตัวเลือก...',
+    back: 'ย้อนกลับ',
+    deviceSummary: 'สรุปอุปกรณ์',
+    statusLabel: 'สถานะ',
+    statusOnline: 'ออนไลน์',
+    statusOffline: 'ออฟไลน์',
+    statusChecking: 'กำลังตรวจสอบ',
+    statusUnknown: 'ยังไม่ตรวจสอบ',
+    optionsSavedTitle: 'ส่งตัวเลือกแล้ว',
+    optionsSavedMessage: 'อัปเดตคีย์ API และเขตเวลาไปยัง ESP32 แล้ว',
+    optionsFailedMessage: 'ไม่สามารถส่งตัวเลือกไปยัง ESP32 ได้',
+    saveDevice: 'บันทึกอุปกรณ์',
+    cancel: 'ยกเลิก',
+    deleteDevice: 'ลบอุปกรณ์',
+    connection: 'การเชื่อมต่อ',
+    testConnection: 'ทดสอบการเชื่อมต่อ',
+    checkingConnection: 'กำลังทดสอบการเชื่อมต่อ...',
+    idleStatus: 'ยังไม่ได้ทดสอบการเชื่อมต่อ',
+    connectedStatus: 'เชื่อมต่อกับ ESP32 แล้ว',
+    errorStatus: 'เชื่อมต่อล้มเหลว',
+    idleMessage: 'ป้อน 192.168.4.1 หรือชื่อโฮสต์แบบ .local แล้วทดสอบ',
+    statusReady: (ip: string, busy: boolean) =>
+      `ได้รับคำตอบจาก ${ip} มอเตอร์${busy ? 'กำลังทำงาน' : 'พร้อมใช้งาน'}`,
+    statusFailed: 'ไม่สามารถติดต่อ ESP32 ได้ ตรวจสอบ Wi‑Fi และที่อยู่',
+    actions: 'การทำงาน',
+    feedNow: 'ให้อาหารทันที',
+    localSave: 'บันทึกโปรไฟล์นี้',
+    schedules: 'ตารางเวลา',
+    addSchedule: 'เพิ่มมื้ออาหาร',
+    meal: 'มื้ออาหาร',
+    hourLabel: 'เวลา (HH:MM)',
+    turnsLabel: 'ปริมาณ (รอบมอเตอร์)',
+    removeMeal: 'ลบมื้อนี้',
+    invalidTime: 'เวลาไม่ถูกต้อง ตัวอย่างที่ถูกต้อง: 18:30',
+    saveReadyTitle: 'บันทึกโปรไฟล์แล้ว',
+    saveReadyMessage: 'ส่งตารางเวลาและปริมาณไปยัง ESP32 และบันทึกไว้ในเครื่องแล้ว',
+    saveFailedMessage: 'ยังเก็บโปรไฟล์ไว้ในแอป แต่ส่งไปยัง ESP32 ไม่สำเร็จ',
+    savingProfile: 'กำลังส่งไปยังเครื่องให้อาหาร...',
+    missingNameTitle: 'ต้องมีชื่อ',
+    missingNameMessage: 'กรุณาตั้งชื่ออุปกรณ์ก่อนบันทึก',
+    missingHostTitle: 'ต้องมีที่อยู่',
+    missingHostMessage: 'กรุณากรอก IP หรือโฮสต์เนม',
+    missingWifiTitle: 'ต้องมี Wi‑Fi',
+    missingWifiMessage: 'กรุณากรอก SSID และรหัสผ่าน Wi‑Fi บ้านสำหรับการตั้งค่าผ่าน BLE',
+    bleNotReadyTitle: 'BLE ใช้งานไม่ได้',
+    bleNotReadyMessage:
+      'เปิด Bluetooth และยอมรับสิทธิ์บน Android ก่อนเริ่มสแกน',
+    addedTitle: 'เพิ่มอุปกรณ์แล้ว',
+    addedMessage: (name: string) => `เพิ่ม ${name} เข้าในรายการแล้ว`,
+    deleteTitle: 'ลบอุปกรณ์นี้ใช่ไหม?',
+    deleteMessage: (name: string) => `โปรไฟล์ ${name} จะถูกลบออกจากแอป`,
+    confirmDelete: 'ลบ',
+    errorTitle: 'ข้อผิดพลาด',
+    invalidTimeAlert: 'มีเวลาอย่างน้อยหนึ่งรายการที่ไม่ได้อยู่ในรูปแบบ HH:MM',
+    invalidTurnsAlert: 'แต่ละปริมาณต้องมากกว่า 0',
+    feedSentTitle: 'ส่งคำสั่งแล้ว',
+    feedSentMessage: 'เครื่องให้อาหารรับคำสั่งแล้ว',
+    feedFailedMessage: 'ส่งคำสั่งให้อาหารไม่สำเร็จ',
+    bleNextTitle: 'ขั้นตอนถัดไป',
+    bleNextText:
+      'การเพิ่มอุปกรณ์อัตโนมัติผ่าน BLE แบบสมบูรณ์จะตามมาในขั้นต่อไป เวอร์ชันนี้รองรับหลายอุปกรณ์แล้ว',
   },
 } as const;
 
@@ -669,6 +834,102 @@ function normalizeHostForDraft(value: string | null | undefined) {
   return trimmed;
 }
 
+function parseWifiQrPayload(raw: string): ParsedQrPayload | null {
+  const normalizedRaw = raw.replace(/\r?\n/g, ';').trim();
+  const wifiStart = normalizedRaw.toUpperCase().indexOf('WIFI:');
+  if (wifiStart < 0) return null;
+
+  const payload = normalizedRaw.slice(wifiStart + 5).trim();
+  const fields: string[] = [];
+  let current = '';
+  let escaped = false;
+
+  for (const char of payload) {
+    if (escaped) {
+      current += char;
+      escaped = false;
+      continue;
+    }
+
+    if (char === '\\') {
+      escaped = true;
+      continue;
+    }
+
+    if (char === ';') {
+      fields.push(current);
+      current = '';
+      continue;
+    }
+
+    current += char;
+  }
+
+  if (current) {
+    fields.push(current);
+  }
+
+  const values = new Map<string, string>();
+  for (const field of fields) {
+    if (!field) continue;
+    const separatorIndex = field.indexOf(':');
+    if (separatorIndex <= 0) continue;
+
+    const key = field.slice(0, separatorIndex).trim().toUpperCase();
+    const value = field.slice(separatorIndex + 1);
+    values.set(key, value);
+  }
+
+  const ssid = values.get('S')?.trim() ?? '';
+  const password = values.get('P')?.trim() ?? '';
+  if (ssid) {
+    return {
+      wifiSsid: ssid.replace(/\\([;,:\\"])/g, '$1').replace(/^"(.*)"$/, '$1'),
+      wifiPassword: password
+        ? password.replace(/\\([;,:\\"])/g, '$1').replace(/^"(.*)"$/, '$1')
+        : undefined,
+    };
+  }
+
+  const ssidMatch = payload.match(/(?:^|;)S:((?:\\.|[^;])*)/i);
+  if (!ssidMatch?.[1]) return null;
+
+  const passwordMatch = payload.match(/(?:^|;)P:((?:\\.|[^;])*)/i);
+
+  return {
+    wifiSsid: ssidMatch[1].replace(/\\([;,:\\"])/g, '$1').replace(/^"(.*)"$/, '$1'),
+    wifiPassword: passwordMatch?.[1]
+      ? passwordMatch[1].replace(/\\([;,:\\"])/g, '$1').replace(/^"(.*)"$/, '$1')
+      : undefined,
+  };
+}
+
+function parseSimpleWifiTextPayload(raw: string): ParsedQrPayload | null {
+  const lines = raw
+    .split(/[\r\n\u2028\u2029]+/)
+    .map((line) => line.trim())
+    .filter(Boolean);
+
+  const parts =
+    lines.length >= 2
+      ? lines
+      : raw
+          .trim()
+          .split(/\s+/)
+          .map((part) => part.trim())
+          .filter(Boolean);
+
+  if (parts.length < 2) return null;
+  if (parts[0].includes('{') || parts[0].includes('://') || parts[0].startsWith('WIFI:')) {
+    return null;
+  }
+
+  return {
+    wifiSsid: parts[0],
+    wifiPassword: parts[1],
+  };
+}
+
 function buildSubnetCandidates(ipAddress: string) {
   const parts = ipAddress.trim().split('.');
   if (parts.length !== 4) return [];
@@ -706,6 +967,7 @@ async function fetchNetworkDeviceInfo(host: string): Promise<DiscoveredNetworkDe
       detectedIp: host,
       apiKey: typeof data.apiKey === 'string' ? data.apiKey.trim() : '',
       hostname: data.hostname?.trim(),
+      recoveryMode: Boolean(data.recoveryMode),
       wifiSsid: data.wifiSsid?.trim(),
       timeZoneLabel: data.timeZoneLabel?.trim(),
       timeZoneTz: data.timeZoneTz?.trim(),
@@ -720,6 +982,12 @@ async function fetchNetworkDeviceInfo(host: string): Promise<DiscoveredNetworkDe
 function parseQrPayload(rawValue: string): ParsedQrPayload | null {
   const raw = rawValue.trim();
   if (!raw) return null;
+
+  const wifiQr = parseWifiQrPayload(raw);
+  if (wifiQr) return wifiQr;
+
+  const simpleWifiPayload = parseSimpleWifiTextPayload(raw);
+  if (simpleWifiPayload) return simpleWifiPayload;
 
   try {
     const parsed = JSON.parse(raw) as Record<string, unknown>;
@@ -1120,6 +1388,22 @@ export default function App() {
     }
   };
 
+  const updateNetworkDeviceSnapshot = (device: DiscoveredNetworkDevice) => {
+    setNetworkDevices((current) => {
+      const existingIndex = current.findIndex(
+        (item) => item.id === device.id || item.detectedIp === device.detectedIp
+      );
+
+      if (existingIndex === -1) {
+        return [...current, device].sort((left, right) => left.name.localeCompare(right.name));
+      }
+
+      const next = [...current];
+      next[existingIndex] = { ...next[existingIndex], ...device };
+      return next;
+    });
+  };
+
   const handleNetworkDiscovery = async () => {
     const hasPermission = await requestWifiInfoPermission();
     if (!hasPermission) {
@@ -1187,6 +1471,28 @@ export default function App() {
       setIsScanningNetwork(false);
     }
   };
+
+  useEffect(() => {
+    if (!showAddDevice || addDeviceTab !== 'recovery' || !selectedNetworkDevice) return;
+
+    let cancelled = false;
+
+    const refreshSelectedNetworkDevice = async () => {
+      const refreshed = await fetchNetworkDeviceInfo(selectedNetworkDevice.detectedIp);
+      if (!refreshed || cancelled) return;
+      updateNetworkDeviceSnapshot(refreshed);
+    };
+
+    void refreshSelectedNetworkDevice();
+    const interval = setInterval(() => {
+      void refreshSelectedNetworkDevice();
+    }, 2000);
+
+    return () => {
+      cancelled = true;
+      clearInterval(interval);
+    };
+  }, [addDeviceTab, selectedNetworkDevice, showAddDevice]);
 
   const fetchSchedulesFromDevice = async (host: string) => {
     try {
@@ -1321,7 +1627,8 @@ export default function App() {
     const parsed = parseQrPayload(data);
     if (!parsed) {
       setQrFillState('error');
-      setQrMessage(t.qrInvalid);
+      const preview = data.length > 220 ? `${data.slice(0, 220)}…` : data;
+      setQrMessage(`${t.qrInvalid}\n${t.qrRawPrefix}: ${preview}`);
       return;
     }
 
@@ -1915,6 +2222,19 @@ export default function App() {
                     EN
                   </Text>
                 </Pressable>
+                <Pressable
+                  onPress={() => setLanguage('th')}
+                  style={[styles.languageButton, language === 'th' && styles.languageButtonActive]}
+                >
+                  <Text
+                    style={[
+                      styles.languageButtonText,
+                      language === 'th' && styles.languageButtonTextActive,
+                    ]}
+                  >
+                    TH
+                  </Text>
+                </Pressable>
               </View>
             </View>
           </View>
@@ -2318,6 +2638,18 @@ export default function App() {
                       <Text style={styles.detectedInfoMeta}>
                         {selectedNetworkDevice.detectedIp}
                       </Text>
+                      <Text
+                        style={[
+                          styles.detectedInfoMeta,
+                          selectedNetworkDevice.recoveryMode
+                            ? styles.helperTextSuccess
+                            : styles.helperTextError,
+                        ]}
+                      >
+                        {selectedNetworkDevice.recoveryMode
+                          ? t.recoveryModeActive
+                          : t.recoveryModeInactive}
+                      </Text>
                     </View>
                   )}
                 </View>
@@ -2364,21 +2696,29 @@ export default function App() {
                     <Text style={styles.secondaryButtonText}>{t.usePhoneTimezone}</Text>
                   </Pressable>
 
-                  <Pressable
-                    disabled={recoverySaveState === 'saving'}
-                    onPress={handleRecoverNetworkDevice}
-                    style={[
-                      styles.primaryButton,
-                      styles.compactTopButton,
-                      recoverySaveState === 'saving' && styles.buttonDisabled,
-                    ]}
-                  >
-                    <Text style={styles.primaryButtonText}>
-                      {recoverySaveState === 'saving'
-                        ? t.recoveringDevice
-                        : t.recoveryAction}
+                  {selectedNetworkDevice && !selectedNetworkDevice.recoveryMode ? (
+                    <Text style={[styles.helperText, styles.helperTextError]}>
+                      {t.recoveryModeRequired}
                     </Text>
-                  </Pressable>
+                  ) : null}
+
+                  {selectedNetworkDevice?.recoveryMode ? (
+                    <Pressable
+                      disabled={recoverySaveState === 'saving'}
+                      onPress={handleRecoverNetworkDevice}
+                      style={[
+                        styles.primaryButton,
+                        styles.compactTopButton,
+                        recoverySaveState === 'saving' && styles.buttonDisabled,
+                      ]}
+                    >
+                      <Text style={styles.primaryButtonText}>
+                        {recoverySaveState === 'saving'
+                          ? t.recoveringDevice
+                          : t.recoveryAction}
+                      </Text>
+                    </Pressable>
+                  ) : null}
                 </View>
               </>
             )}
