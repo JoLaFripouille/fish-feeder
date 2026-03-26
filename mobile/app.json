@@ -1,0 +1,49 @@
+{
+  "expo": {
+    "name": "Nourrisseur Poissons",
+    "slug": "fish-feeder-app",
+    "scheme": "fishfeederapp",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "light",
+    "splash": {
+      "image": "./assets/splash-icon.png",
+      "resizeMode": "contain",
+      "backgroundColor": "#ffffff"
+    },
+    "ios": {
+      "supportsTablet": true
+    },
+    "android": {
+      "package": "com.user.fishfeederapp",
+      "adaptiveIcon": {
+        "backgroundColor": "#E6F4FE",
+        "foregroundImage": "./assets/android-icon-foreground.png",
+        "backgroundImage": "./assets/android-icon-background.png",
+        "monochromeImage": "./assets/android-icon-monochrome.png"
+      },
+      "predictiveBackGestureEnabled": false
+    },
+    "web": {
+      "favicon": "./assets/favicon.png"
+    },
+    "extra": {
+      "eas": {
+        "projectId": "b3386992-91df-449e-af74-c067727a46ad"
+      }
+    },
+    "owner": "josnfjei",
+    "plugins": [
+      "react-native-ble-plx",
+      [
+        "expo-camera",
+        {
+          "cameraPermission": "Autoriser Nourrisseur Poissons a acceder a la camera pour scanner les QR codes",
+          "barcodeScannerEnabled": true,
+          "recordAudioAndroid": false
+        }
+      ]
+    ]
+  }
+}
